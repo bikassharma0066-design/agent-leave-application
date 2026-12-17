@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leave desk</title>
+<meta name="claude:search" content="A team leave application app. Agents enter their employee ID to see leave balance, apply for future dates only, and follow the status of each request. WFM reviews and approves requests, sees daily leave load against capacity, and imports balance data; the admin opens and closes the application window. Similar to an HR leave or PTO request tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1916);--ink:light-dark(#13211d,#e6eee9);--mute:light-dark(#566863,#9db1aa);--line:light-dark(#dce5e1,#233630);--card:light-dark(#f5f8f6,#13241f);--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--acc:light-dark(#00463c,#c4ea92);--accInk:light-dark(#fff,#0d1916);--ok:light-dark(#11704f,#8fdcae);--bad:light-dark(#c2361f,#ff8b78);--warn:light-dark(#8a5a00,#f5c46a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.1;margin:0}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05}
+h2{font-size:24px;margin-bottom:6px}h3{font-size:18px}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.band{background:var(--g);color:#fff;padding:28px 0 0}
+.head{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end;justify-content:space-between}
+#winBox{background:var(--lime);color:#0f2a24;border-radius:14px;padding:12px 16px;max-width:520px}
+#winBox b{display:block;font-size:17px}#winBox.closed{background:#ffe1dc;color:#5a1308}
+#winBox small{font-size:14px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:24px}
+nav button{font:600 15px Inter,sans-serif;background:none;border:0;color:var(--lime);padding:12px 18px;border-radius:12px 12px 0 0;min-height:44px;cursor:pointer;position:relative}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+nav button:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--coral);color:#fff;font-size:12px;line-height:20px;text-align:center}
+main.wrap{padding-top:28px;padding-bottom:60px}
+[hidden]{display:none!important}
+section[hidden]{display:none}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}
+label{display:block;font-size:14px;font-weight:600;margin-top:14px}
+label .hint{font-weight:400;color:var(--mute)}
+input,select,textarea{display:block;width:100%;margin-top:6px;font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+textarea{min-height:90px;resize:vertical}
+input[type=checkbox]{display:inline-block;width:22px;height:22px;min-height:0;margin:0 8px 0 0;vertical-align:middle;accent-color:var(--g)}
+.check{display:flex;align-items:center;font-weight:500}
+button{font:600 15px Inter,sans-serif;cursor:pointer}
+.btn{background:var(--acc);color:var(--accInk);border:0;border-radius:10px;padding:12px 20px;min-height:44px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.ghost{background:none;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-height:44px}
+.danger{background:var(--coral);color:#fff;border:0;border-radius:10px;padding:10px 16px;min-height:44px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;align-items:center}
+.msgs{margin-top:14px;display:grid;gap:6px;font-size:14px}
+.msgs .e{color:var(--bad)}.msgs .w{color:var(--warn)}.msgs .i{color:var(--mute)}
+.muted{color:var(--mute);font-size:14px}
+.big{display:flex;gap:20px;flex-wrap:wrap;margin:14px 0 6px}
+.big div{flex:1 1 110px}
+.big b{display:block;font:700 40px/1 "Inter Tight",Inter,sans-serif}
+.big span{font-size:13px;color:var(--mute)}
+.big .neg b{color:var(--bad)}.big .after b{color:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:8px 8px;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;padding:2px 10px;border-radius:20px;font-size:13px;font-weight:600;white-space:nowrap}
+.chip.Pending{background:light-dark(#fff1c9,#4a3a10);color:light-dark(#6b4a00,#ffd77a)}
+.chip.Approved{background:light-dark(#d9f2e3,#123d2b);color:var(--ok)}
+.chip.Rejected{background:light-dark(#ffe1dc,#4a1a12);color:var(--bad)}
+.chip.Cancelled{background:var(--line);color:var(--mute)}
+.list{display:grid;gap:12px;margin-top:16px}
+.app{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--bg);display:grid;gap:6px}
+.app .top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.app .note{background:var(--card);border-radius:10px;padding:8px 12px;font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;border-top:2px solid var(--ink);border-bottom:1px solid var(--line);margin-bottom:28px}
+.kpis div{padding:14px 12px 14px 0}
+.kpis b{display:block;font:700 40px/1.05 "Inter Tight",Inter,sans-serif}
+.kpis span{font-size:14px;color:var(--mute)}
+.kpis .hot b{color:var(--coral)}
+.bars{display:grid;gap:4px;margin-top:12px}
+.bar{display:grid;grid-template-columns:110px minmax(0,1fr) 54px;gap:10px;align-items:center;font-size:13px}
+.track{height:18px;background:var(--line);border-radius:4px;position:relative;overflow:hidden}
+.fill{position:absolute;inset:0 auto 0 0;background:var(--acc);border-radius:4px}
+.fill.full{background:var(--coral)}
+.bar .c{text-align:right;font-variant-numeric:tabular-nums}
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:10px 0}
+.filters>*{flex:1 1 160px}
+.filters input,.filters select{margin-top:4px}
+.sec{margin-top:36px}
+pre,.scroll{overflow-x:auto}
+dialog{border:0;border-radius:16px;padding:24px;max-width:480px;width:calc(100% - 32px);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,20,16,.5)}
+#toasts{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;z-index:20;max-width:min(380px,calc(100% - 32px))}
+.toast{background:var(--g);color:#fff;border-left:5px solid var(--lime);padding:12px 16px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:15px}
+.sample{font-size:13px;color:var(--mute);margin-top:8px}
+a{color:var(--acc)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.bar{grid-template-columns:84px minmax(0,1fr) 44px}}
+@media(prefers-reduced-motion:no-preference){.toast{animation:in .25s ease-out}@keyframes in{from{transform:translateY(10px);opacity:0}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="band">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h1>Leave desk</h1>
+        <p style="color:var(--lime);margin-top:8px">Apply for upcoming leave, check your balance and follow every update.</p>
+      </div>
+      <div id="winBox"><b id="winText">Connecting…</b><small id="winSub"></small></div>
+    </div>
+    <nav role="tablist">
+      <button role="tab" id="t-apply" data-v="apply" aria-selected="true">Apply</button>
+      <button role="tab" id="t-my" data-v="my" aria-selected="false">My leave<span class="badge" id="myBadge" hidden></span></button>
+      <button role="tab" id="t-wfm" data-v="wfm" aria-selected="false" hidden>WFM<span class="badge" id="wfmBadge" hidden></span></button>
+      <button role="tab" id="t-admin" data-v="admin" aria-selected="false" hidden>Admin</button>
+    </nav>
+  </div>
+</div>
+
+<main class="wrap">
+  <!-- APPLY -->
+  <section id="v-apply">
+    <div class="grid">
+      <form id="applyForm" class="card" novalidate>
+        <h2>Leave application</h2>
+        <p class="muted">Only coming dates can be chosen. Back dates are not allowed.</p>
+        <div class="row">
+          <label>Emp ID<input id="empId" autocomplete="off" placeholder="e.g. E1001" required></label>
+          <label>Your name<input id="name" autocomplete="name" required></label>
+        </div>
+        <div class="row">
+          <label>Operation<select id="op" required></select></label>
+          <label>Leave type<select id="type" required></select></label>
+        </div>
+        <div class="row">
+          <label>From<input id="from" type="date" required></label>
+          <label>To<input id="to" type="date" required></label>
+        </div>
+        <label class="check"><input type="checkbox" id="half">Half day <span class="hint">&nbsp;(one date only)</span></label>
+        <label>Reason <span class="hint">(optional)</span><textarea id="reason" maxlength="500"></textarea></label>
+        <div class="msgs" id="formMsgs"></div>
+        <div class="actions">
+          <button class="btn" id="submitBtn" type="submit" disabled>Apply leave</button>
+          <span class="muted" id="applyStamp"></span>
+        </div>
+      </form>
+
+      <aside class="card" id="balCard">
+        <h2>Your balance</h2>
+        <div id="balBody"><p class="muted">Enter your Emp ID to see your balance.</p></div>
+        <div id="srcLink" class="muted" style="margin-top:12px"></div>
+        <div class="sec" style="margin-top:24px">
+          <h3>Team leave load</h3>
+          <p class="muted">People already on leave each coming day, against the daily limit.</p>
+          <div class="bars" id="applyBars"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- MY -->
+  <section id="v-my" hidden>
+    <h2>My applications</h2>
+    <p class="muted">Status updates from WFM appear here as soon as they are made.</p>
+    <div class="list" id="myList"></div>
+  </section>
+
+  <!-- WFM -->
+  <section id="v-wfm" hidden>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid">
+      <div>
+        <h2>Leave requests</h2>
+        <div class="filters">
+          <label>Status<select id="fStatus"><option>Pending</option><option>Approved</option><option>Rejected</option><option>Cancelled</option><option value="">All</option></select></label>
+          <label>Type<select id="fType"><option value="">All types</option></select></label>
+          <label>Search<input id="fSearch" placeholder="Emp ID, name, operation"></label>
+        </div>
+        <div class="scroll"><table class="stack" id="reqTable"></table></div>
+        <div class="actions"><button class="ghost" id="copyCsv" type="button">Copy as CSV</button><span class="muted" id="copyMsg"></span></div>
+      </div>
+      <div class="card">
+        <h3>Leave count by day</h3>
+        <p class="muted">Pending + approved, next 21 days. Coral = at or over daily limit.</p>
+        <div class="bars" id="wfmBars"></div>
+      </div>
+    </div>
+
+    <div class="sec card">
+      <h2>Leave balance data</h2>
+      <p class="muted">Paste or upload the latest balance sheet as CSV. First row is the header: an Emp ID column, a Name column, optional Team/Operation column, then one column per leave type with the balance in days. Agents see these numbers when they enter their Emp ID; leave applied here after the upload is taken off automatically.</p>
+      <label>Data source link <span class="hint">(shown to agents, e.g. your WFM sheet)</span><input id="srcUrl" type="url" placeholder="https://"></label>
+      <label>CSV<textarea id="csv" placeholder="EmpID,Name,Team,Annual,Sick,Casual&#10;E1001,Asha Rai,Inbound voice,12,6,4"></textarea></label>
+      <div class="row">
+        <label>Or upload a .csv file<input id="csvFile" type="file" accept=".csv,text/csv"></label>
+        <label class="check" style="align-self:end"><input type="checkbox" id="replaceAll">Remove employees not in this file</label>
+      </div>
+      <div class="actions"><button class="btn" id="importBtn" type="button">Update balances</button><button class="ghost" id="saveSrc" type="button">Save link only</button><span class="muted" id="importMsg"></span></div>
+      <details style="margin-top:18px"><summary id="balSummary">Employees on file</summary><div class="scroll"><table class="stack" id="balTable"></table></div></details>
+    </div>
+  </section>
+
+  <!-- ADMIN -->
+  <section id="v-admin" hidden>
+    <div class="grid">
+      <form class="card" id="adminForm" novalidate>
+        <h2>Application window</h2>
+        <p class="muted">Set when the team can apply and which leave dates they can pick. Agents see this at the top of the page.</p>
+        <label class="check" style="margin-top:18px"><input type="checkbox" id="sOpen">Window is open for applications</label>
+        <div class="row">
+          <label>Opens on <span class="hint">(blank = now)</span><input id="sWinStart" type="date"></label>
+          <label>Closes on <span class="hint">(blank = no end)</span><input id="sWinEnd" type="date"></label>
+        </div>
+        <div class="row">
+          <label>Leave dates from <span class="hint">(blank = any)</span><input id="sLeaveFrom" type="date"></label>
+          <label>Leave dates to <span class="hint">(blank = any)</span><input id="sLeaveTo" type="date"></label>
+        </div>
+        <div class="row">
+          <label>Apply at least … days ahead<input id="sMinLead" type="number" min="0" max="90" step="1"></label>
+          <label>Max people on leave per day<input id="sCap" type="number" min="1" max="999" step="1"></label>
+        </div>
+        <label>Leave types <span class="hint">(comma separated)</span><input id="sTypes"></label>
+        <label>Operations <span class="hint">(comma separated)</span><input id="sOps"></label>
+        <label class="check"><input type="checkbox" id="sNeg">Allow applying beyond balance</label>
+        <label>Message to team<textarea id="sMsg" maxlength="400" placeholder="e.g. Apply for January leave before 24 Dec."></textarea></label>
+        <div class="actions"><button class="btn" type="submit" id="saveAdmin">Save and notify team</button><span class="muted" id="adminMsg"></span></div>
+      </form>
+      <div class="card">
+        <h3>How access works</h3>
+        <p class="muted" style="margin-top:8px">Share this page with agents so they can apply (they need permission to interact). Give WFM and admins edit access: they see the WFM and Admin tabs, approve or reject, and update balances. Everyone with the page open sees updates live.</p>
+        <h3 style="margin-top:20px">Today</h3>
+        <p class="muted" id="adminToday" style="margin-top:8px"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form id="dlgForm" method="dialog">
+    <h3 id="dlgTitle">Update request</h3>
+    <p class="muted" id="dlgSub" style="margin-top:6px"></p>
+    <label>Note to agent <span class="hint">(optional)</span><textarea id="dlgNote" maxlength="300"></textarea></label>
+    <div class="actions">
+      <button class="btn" value="Approved" type="submit">Approve</button>
+      <button class="danger" value="Rejected" type="submit">Reject</button>
+      <button class="ghost" value="reset" type="submit">Back to pending</button>
+      <button class="ghost" value="close" type="submit">Close</button>
+    </div>
+  </form>
+</dialog>
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diffDays=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const today=()=>ymd(new Date());
+const isDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||''));
+const fmt=s=>isDate(s)?parse(s).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'';
+const fmtS=s=>isDate(s)?parse(s).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}):'';
+const fmtT=iso=>iso?new Date(iso).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+const normId=s=>String(s||'').trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'').slice(0,40);
+const num=v=>{const n=Number(v);return isFinite(n)?n:0};
+const dd=n=>(Math.round(n*2)/2).toString();
+const arr=v=>Array.isArray(v)?v.map(String):list(v);
+const list=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,30);
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+
+const DEF={open:true,winStart:'',winEnd:'',leaveFrom:'',leaveTo:'',minLead:1,capacity:3,types:['Annual','Sick','Casual','Comp off'],ops:['Inbound voice','Outbound','Chat','Email','Back office'],allowNegative:false,message:'',sourceUrl:'',updatedAt:''};
+const S={set:{...DEF},bal:{},leaves:{},dec:{},uid:null,admin:false,live:false,db:null,known:null,decSeen:ls.get('ld-dec',{}),adminDirty:false};
+
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;$('toasts').append(d);setTimeout(()=>d.remove(),6000)}
+
+/* ---------- derived data ---------- */
+function items(){const out=[];for(const d of Object.values(S.leaves))for(const it of (Array.isArray(d.items)?d.items:[]))out.push({...it,uid:d.uid,key:d.uid+'_'+it.id});return out}
+function status(it){if(it.cancelled)return 'Cancelled';const s=S.dec[it.uid+'_'+it.id]?.status;return s==='Approved'||s==='Rejected'?s:'Pending'}
+const active=it=>{const s=status(it);return s==='Pending'||s==='Approved'};
+function win(){const s=S.set,t=today();
+  if(!s.open)return{ok:false,text:'Leave window is closed',sub:s.message||'Your admin will open the next window soon.'};
+  if(isDate(s.winStart)&&t<s.winStart){const n=diffDays(t,s.winStart);return{ok:false,text:'Window opens '+fmt(s.winStart),sub:'In '+n+' day'+(n>1?'s':'')+'. '+(s.message||'')}}
+  if(isDate(s.winEnd)&&t>s.winEnd)return{ok:false,text:'Window closed on '+fmt(s.winEnd),sub:s.message||''};
+  let sub='';
+  if(isDate(s.winEnd)){const n=diffDays(t,s.winEnd);sub+=n===0?'Last day to apply is today. ':n+' day'+(n>1?'s':'')+' left to apply. '}
+  if(isDate(s.leaveFrom)||isDate(s.leaveTo))sub+='Leave dates '+(fmt(s.leaveFrom)||'from now')+' to '+(fmt(s.leaveTo)||'any')+'. ';
+  return{ok:true,text:'Window open'+(isDate(s.winEnd)?' until '+fmt(s.winEnd):''),sub:sub+(s.message||'')};
+}
+function minFrom(){const s=S.set;let m=addDays(today(),Math.max(0,Math.floor(num(s.minLead))));if(isDate(s.leaveFrom)&&s.leaveFrom>m)m=s.leaveFrom;return m}
+function balanceFor(emp,excludeKey){const b=S.bal[emp];if(!b||!b.bal)return null;
+  const its=items().filter(i=>normId(i.empId)===emp&&active(i)&&i.key!==excludeKey&&(!b.asOf||String(i.appliedAt)>=b.asOf));
+  const rows=Object.keys(b.bal).map(t=>{const booked=its.filter(i=>i.type===t).reduce((a,i)=>a+num(i.days),0);return{t,bal:num(b.bal[t]),booked,left:num(b.bal[t])-booked}});
+  return{b,rows};
+}
+function loadMap(){const m={};for(const it of items()){if(!active(it)||!isDate(it.from)||!isDate(it.to))continue;let d=it.from,g=0;while(d<=it.to&&g++<120){m[d]=(m[d]||0)+1;d=addDays(d,1)}}return m}
+function barsHtml(n){const m=loadMap(),cap=Math.max(1,num(S.set.capacity)||1);let d=addDays(today(),1),h='';
+  for(let i=0;i<n;i++){const c=m[d]||0,full=c>=cap;h+=`<div class="bar"><span>${esc(fmtS(d))}</span><div class="track"><div class="fill${full?' full':''}" style="width:${Math.min(100,c/cap*100)}%"></div></div><span class="c">${c} / ${cap}</span></div>`;d=addDays(d,1)}
+  return h}
+
+/* ---------- apply form ---------- */
+function setOpts(sel,arr,keepFirst){const key=arr.join('|');if(sel.dataset.k===key)return;const v=sel.value;sel.dataset.k=key;
+  sel.innerHTML=(keepFirst||'')+arr.map(x=>`<option>${esc(x)}</option>`).join('');if(v&&[...sel.options].some(o=>o.value===v))sel.value=v}
+function preview(){
+  const emp=normId($('empId').value),type=$('type').value,from=$('from').value,to=$('to').value;
+  const half=$('half').checked&&from&&from===to;
+  let days=0;if(isDate(from)&&isDate(to)&&to>=from)days=half?.5:diffDays(from,to)+1;
+  const E=[],W=[],w=win(),mf=minFrom(),R=[];
+  if(!S.db)E.push('Open this page signed in to Claude to apply.');
+  else if(!S.live)W.push('Loading leave data…');
+  if(!w.ok)E.push(w.text+'. Applications are not being accepted right now.');
+  if(!emp)R.push('Enter your Emp ID.');
+  if(!$('name').value.trim())R.push('Enter your name.');
+  if(!$('op').value)R.push('Choose your operation.');
+  if(!type)R.push('Choose a leave type.');
+  if(!from||!to)R.push('Choose from and to dates.');
+  if(isDate(from)&&from<mf)E.push('Earliest date you can pick is '+fmt(mf)+'. Back dates are not allowed.');
+  if(isDate(from)&&isDate(to)&&to<from)E.push('"To" date is before "From" date.');
+  if(isDate(to)&&isDate(S.set.leaveTo)&&to>S.set.leaveTo)E.push('Latest leave date in this window is '+fmt(S.set.leaveTo)+'.');
+  if(days>60)E.push('One application can cover up to 60 days.');
+  if(emp&&days){const ov=items().find(i=>normId(i.empId)===emp&&active(i)&&i.from<=to&&i.to>=from);if(ov)E.push('You already have '+status(ov).toLowerCase()+' leave on '+fmt(ov.from)+(ov.to!==ov.from?' – '+fmt(ov.to):'')+'.')}
+  const bf=emp?balanceFor(emp):null;let row=null;
+  if(emp&&S.live&&!bf)W.push('No WFM balance found for '+emp+'. WFM will check your balance manually.');
+  if(bf&&type){row=bf.rows.find(r=>r.t===type);if(!row)W.push('No '+type+' balance on file for you.');
+    else if(days&&row.left-days<0&&!S.set.allowNegative)E.push('Not enough '+type+' balance: '+dd(row.left)+' left, this needs '+dd(days)+'.')}
+  if(days&&isDate(from)&&isDate(to)&&to>=from){const m=loadMap(),cap=Math.max(1,num(S.set.capacity));let d=from,full=[],g=0;while(d<=to&&g++<61){if((m[d]||0)>=cap)full.push(fmtS(d));d=addDays(d,1)}
+    if(full.length)W.push('Daily limit already reached on '+full.slice(0,4).join(', ')+(full.length>4?' and more':'')+'. WFM may not approve these dates.')}
+  if(days&&!E.length)W.push('You are applying for '+dd(days)+' day'+(days===1?'':'s')+' of '+type+'.');
+  const show=E.concat(touched?R:[]);$('formMsgs').innerHTML=show.map(x=>`<div class="e">${esc(x)}</div>`).join('')+W.map(x=>`<div class="${x.startsWith('You are')?'i':'w'}">${esc(x)}</div>`).join('');
+  $('submitBtn').disabled=!!E.length||!!R.length||!S.live;
+  renderBal(emp,bf,type,days,row);
+  return{emp,type,from,to,days,half,errors:E.concat(R)};
+}
+function renderBal(emp,bf,type,days,row){
+  if(!emp){$('balBody').innerHTML='<p class="muted">Enter your Emp ID to see your balance.</p>';return}
+  if(!bf){$('balBody').innerHTML=`<p class="muted">${S.live?'No balance on file for '+esc(emp)+'. Check your Emp ID or ask WFM.':'Loading…'}</p>`;return}
+  const b=bf.b;let big='';
+  if(row){const after=row.left-(days||0);big=`<div class="big"><div><b>${dd(row.bal)}</b><span>${esc(type)} balance</span></div><div><b>${dd(row.booked)}</b><span>Already applied</span></div><div class="${row.left<0?'neg':''}"><b>${dd(row.left)}</b><span>Left now</span></div>${days?`<div class="after ${after<0?'neg':''}"><b>${dd(after)}</b><span>Left after this</span></div>`:''}</div>`}
+  $('balBody').innerHTML=`<p><b>${esc(b.name||emp)}</b> · ${esc(emp)}${b.team?' · '+esc(b.team):''}</p><p class="muted">WFM data as of ${esc(fmtT(b.asOf))}</p>${big}
+  <table><thead><tr><th>Type</th><th class="n">Balance</th><th class="n">Applied</th><th class="n">Left</th>${days?'<th class="n">After</th>':''}</tr></thead><tbody>${bf.rows.map(r=>`<tr><td>${esc(r.t)}</td><td class="n">${dd(r.bal)}</td><td class="n">${dd(r.booked)}</td><td class="n">${dd(r.left)}</td>${days?`<td class="n">${r.t===type?dd(r.left-days):dd(r.left)}</td>`:''}</tr>`).join('')}</tbody></table>`;
+  if(!$('name').value.trim()&&b.name&&document.activeElement!==$('name'))$('name').value=b.name;
+}
+function renderApply(){
+  const s=S.set;setOpts($('op'),arr(s.ops),'<option value="">Choose…</option>');
+  setOpts($('type'),arr(s.types),'<option value="">Choose…</option>');
+  const mf=minFrom();$('from').min=mf;$('to').min=$('from').value&&$('from').value>mf?$('from').value:mf;
+  $('from').max=$('to').max=isDate(s.leaveTo)?s.leaveTo:'';
+  const u=String(s.sourceUrl||'');$('srcLink').innerHTML=u.startsWith('https://')?`WFM data source: <a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https:\/\//,'').slice(0,60))}</a>`:'';
+  $('applyBars').innerHTML=barsHtml(14);
+  preview();
+}
+
+/* ---------- my leave ---------- */
+function myItems(){return items().filter(i=>i.uid===S.uid).sort((a,b)=>String(b.appliedAt).localeCompare(String(a.appliedAt)))}
+function renderMy(){
+  const its=myItems();let unseen=0;
+  $('myList').innerHTML=its.length?its.map(i=>{const st=status(i),d=S.dec[i.key];if(d&&S.decSeen[i.key]!==st+d.at)unseen++;
+    return `<div class="app"><div class="top"><b>${esc(i.type)} · ${esc(fmt(i.from))}${i.to!==i.from?' – '+esc(fmt(i.to)):''}</b><span class="chip ${st}">${st}</span></div>
+    <div class="muted">${esc(dd(num(i.days)))} day${num(i.days)===1?'':'s'}${i.half?' (half day)':''} · ${esc(i.op)} · Emp ID ${esc(i.empId)} · applied ${esc(fmtT(i.appliedAt))}</div>
+    ${i.reason?`<div>${esc(i.reason)}</div>`:''}
+    ${d?`<div class="note"><b>WFM ${esc(st.toLowerCase())}</b> ${esc(fmtT(d.at))}${d.note?' — '+esc(d.note):''}</div>`:''}
+    ${st==='Pending'?`<div><button class="ghost" data-cancel="${esc(i.id)}" type="button">Cancel request</button></div>`:''}</div>`}).join('')
+    :'<p class="muted">You have not applied for leave from this account yet.</p>';
+  $('myBadge').hidden=!unseen;$('myBadge').textContent=unseen;
+  if(view==='my'&&unseen){for(const i of its){const d=S.dec[i.key];if(d)S.decSeen[i.key]=status(i)+d.at}ls.set('ld-dec',S.decSeen)}
+}
+
+/* ---------- WFM ---------- */
+function renderWfm(){
+  if(!S.admin)return;
+  const all=items(),t=today(),m=loadMap();
+  const pending=all.filter(i=>status(i)==='Pending');
+  $('wfmBadge').hidden=!pending.length;$('wfmBadge').textContent=pending.length;
+  const kp=[['Pending decision',pending.length,pending.length?'hot':''],['On leave today',all.filter(i=>status(i)==='Approved'&&i.from<=t&&i.to>=t).length],['Approved, coming',all.filter(i=>status(i)==='Approved'&&i.from>t).length],['Applied today',all.filter(i=>String(i.appliedAt).slice(0,10)===t||ymd(new Date(i.appliedAt))===t).length],['Employees on file',Object.keys(S.bal).length]];
+  $('kpis').innerHTML=kp.map(k=>`<div class="${k[2]||''}"><b>${k[1]}</b><span>${k[0]}</span></div>`).join('');
+  $('wfmBars').innerHTML=barsHtml(21);
+  setOpts($('fType'),[...new Set(all.map(i=>i.type).concat(arr(S.set.types)))],'<option value="">All types</option>');
+  const fs=$('fStatus').value,ft=$('fType').value,q=$('fSearch').value.trim().toLowerCase();
+  const rows=all.filter(i=>(!fs||status(i)===fs)&&(!ft||i.type===ft)&&(!q||[i.empId,i.name,i.op,i.reason].join(' ').toLowerCase().includes(q)))
+    .sort((a,b)=>fs==='Pending'?String(a.appliedAt).localeCompare(String(b.appliedAt)):String(b.appliedAt).localeCompare(String(a.appliedAt)));
+  S.rows=rows;
+  $('reqTable').innerHTML=`<thead><tr><th>Applied</th><th>Emp ID</th><th>Name</th><th>Operation</th><th>Type</th><th>Dates</th><th class="n">Days</th><th class="n">Left after</th><th>Status</th><th></th></tr></thead><tbody>${rows.length?rows.map(i=>{
+    const st=status(i),bf=balanceFor(normId(i.empId),active(i)?null:'x'),r=bf?.rows.find(x=>x.t===i.type),cap=num(S.set.capacity)||1;
+    let over=false,d=i.from,g=0;while(isDate(d)&&d<=i.to&&g++<61){if((m[d]||0)>cap){over=true;break}d=addDays(d,1)}
+    return `<tr><td>${esc(fmtT(i.appliedAt))}</td><td>${esc(i.empId)}</td><td>${esc(i.name)}</td><td>${esc(i.op)}</td><td>${esc(i.type)}</td><td>${esc(fmtS(i.from))}${i.to!==i.from?' – '+esc(fmtS(i.to)):''}${over?' <span class="chip Rejected">over limit</span>':''}${i.reason?`<div class="muted">${esc(i.reason)}</div>`:''}</td><td class="n">${esc(dd(num(i.days)))}</td><td class="n">${r?dd(r.left):'–'}</td><td><span class="chip ${st}">${st}</span></td><td>${st==='Cancelled'?'':`<button class="ghost" data-dec="${esc(i.key)}" type="button">Review</button>`}</td></tr>`}).join(''):'<tr><td colspan="10" class="muted">No requests match.</td></tr>'}</tbody>`;
+  const bl=Object.values(S.bal).sort((a,b)=>String(a.empId).localeCompare(String(b.empId)));
+  const types=[...new Set(bl.flatMap(b=>Object.keys(b.bal||{})))];
+  $('balSummary').textContent='Employees on file ('+bl.length+')';
+  $('balTable').innerHTML=`<thead><tr><th>Emp ID</th><th>Name</th><th>Team</th>${types.map(t=>`<th class="n">${esc(t)}</th>`).join('')}<th>Updated</th></tr></thead><tbody>${bl.map(b=>`<tr><td>${esc(b.empId)}</td><td>${esc(b.name)}</td><td>${esc(b.team)}</td>${types.map(t=>`<td class="n">${b.bal&&t in b.bal?esc(dd(num(b.bal[t]))):''}</td>`).join('')}<td>${esc(fmtT(b.asOf))}</td></tr>`).join('')}</tbody>`;
+  if(document.activeElement!==$('srcUrl')&&!$('srcUrl').dataset.dirty)$('srcUrl').value=S.set.sourceUrl||'';
+}
+function parseCsv(text){const rows=[];let r=[],f='',q=false;for(let i=0;i<text.length;i++){const c=text[i];
+  if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+  else if(c==='"')q=true;else if(c===','||c==='\t'){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}
+  if(f||r.length){r.push(f);rows.push(r)}return rows.map(x=>x.map(y=>y.trim())).filter(x=>x.some(Boolean))}
+async function importCsv(){
+  const rows=parseCsv($('csv').value);if(rows.length<2){$('importMsg').textContent='Paste a header row and at least one employee.';return}
+  const h=rows[0],lc=h.map(x=>x.toLowerCase());
+  const idc=lc.findIndex(x=>/emp|^id$|code/.test(x)),nc=lc.findIndex(x=>/name/.test(x)),tc=lc.findIndex(x=>/team|operation|lob|process/.test(x));
+  if(idc<0){$('importMsg').textContent='Could not find an Emp ID column in the header.';return}
+  const typeCols=h.map((x,i)=>i).filter(i=>i!==idc&&i!==nc&&i!==tc);
+  const asOf=new Date().toISOString(),recs={};
+  for(const r of rows.slice(1)){const id=normId(r[idc]);if(!id)continue;const bal={};for(const i of typeCols){if(r[i]!==undefined&&r[i]!==''&&isFinite(Number(r[i])))bal[h[i]]=Number(r[i])}
+    recs[id]={empId:id,name:nc>=0?String(r[nc]||'').slice(0,80):'',team:tc>=0?String(r[tc]||'').slice(0,60):'',bal,asOf}}
+  const ids=Object.keys(recs);if(!ids.length){$('importMsg').textContent='No employee rows found.';return}
+  $('importBtn').disabled=true;let n=0;
+  try{for(const id of ids){await S.db.doc('balances/'+id).set(recs[id]);n++;$('importMsg').textContent='Saved '+n+' of '+ids.length+'…'}
+    let rm=0;if($('replaceAll').checked){for(const id of Object.keys(S.bal))if(!recs[id]){await S.db.doc('balances/'+id).delete();rm++}}
+    $('importMsg').textContent='Updated '+n+' employee'+(n>1?'s':'')+(rm?', removed '+rm:'')+'. Agents see the new numbers now.';$('csv').value='';
+    if($('srcUrl').dataset.dirty)await saveSrc();
+  }catch(e){$('importMsg').textContent='Stopped after '+n+': '+(e?.message||e)}
+  $('importBtn').disabled=false;
+}
+async function saveSettings(patch){await S.db.doc('settings/main').set({...DEF,...S.set,...patch,updatedAt:new Date().toISOString()})}
+async function saveSrc(){const u=$('srcUrl').value.trim();if(u&&!u.startsWith('https://')){$('importMsg').textContent='Link must start with https://';return}
+  try{await saveSettings({sourceUrl:u});delete $('srcUrl').dataset.dirty;$('importMsg').textContent='Link saved.'}catch(e){$('importMsg').textContent='Could not save: '+(e?.message||e)}}
+
+/* ---------- admin ---------- */
+function fillAdmin(){if(S.adminDirty)return;const s=S.set;
+  $('sOpen').checked=!!s.open;$('sWinStart').value=s.winStart||'';$('sWinEnd').value=s.winEnd||'';$('sLeaveFrom').value=s.leaveFrom||'';$('sLeaveTo').value=s.leaveTo||'';
+  $('sMinLead').value=num(s.minLead);$('sCap').value=num(s.capacity)||1;$('sTypes').value=arr(s.types).join(', ');$('sOps').value=arr(s.ops).join(', ');
+  $('sNeg').checked=!!s.allowNegative;$('sMsg').value=s.message||'';
+  $('adminMsg').textContent=s.updatedAt?'Last saved '+fmtT(s.updatedAt):'Not saved yet: defaults in use.'}
+
+/* ---------- header + routing ---------- */
+let view='apply',touched=false;
+function renderHead(){const w=win();$('winText').textContent=w.text;$('winSub').textContent=w.sub;$('winBox').className=w.ok?'':'closed';
+  const t=today(),m=loadMap();$('adminToday').textContent=fmt(t)+': '+(m[t]||0)+' on leave, '+items().filter(i=>status(i)==='Pending').length+' requests waiting for WFM.'}
+function go(v){if((v==='wfm'||v==='admin')&&!S.admin)v='apply';if(!['apply','my','wfm','admin'].includes(v))v='apply';view=v;
+  for(const x of ['apply','my','wfm','admin']){$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-selected',x===v)}
+  if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);render()}
+function render(){renderHead();renderApply();renderMy();renderWfm()}
+
+/* ---------- events ---------- */
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)go(b.dataset.v)});
+addEventListener('hashchange',()=>go(location.hash.slice(1)));
+$('applyForm').addEventListener('input',e=>{touched=true;if(e.target.id==='empId')ls.set('ld-emp',$('empId').value);if(e.target.id==='from'&&isDate($('from').value)&&(!$('to').value||$('to').value<$('from').value))$('to').value=$('from').value;renderApply()});
+$('applyForm').addEventListener('change',()=>renderApply());
+$('applyForm').addEventListener('submit',async e=>{e.preventDefault();const p=preview();if(p.errors.length||!S.live)return;
+  const mine=S.leaves[S.uid],it={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),empId:p.emp,name:$('name').value.trim().slice(0,80),op:$('op').value,type:p.type,from:p.from,to:p.to,days:p.days,half:!!p.half,reason:$('reason').value.trim().slice(0,500),appliedAt:new Date().toISOString(),cancelled:false};
+  $('submitBtn').disabled=true;
+  try{await S.db.doc('leaves/'+S.uid).set({uid:S.uid,empId:p.emp,items:[...((mine&&Array.isArray(mine.items))?mine.items:[]),it]});
+    toast('Leave applied: '+it.type+', '+fmt(it.from)+(it.to!==it.from?' – '+fmt(it.to):'')+'. WFM has been notified.');
+    $('applyStamp').textContent='Last applied '+fmtT(it.appliedAt);$('from').value='';$('to').value='';$('reason').value='';$('half').checked=false;touched=false;go('my')}
+  catch(err){toast('Could not apply: '+(err?.message||err));preview()}});
+$('myList').addEventListener('click',async e=>{const b=e.target.closest('[data-cancel]');if(!b)return;const mine=S.leaves[S.uid];if(!mine)return;
+  b.disabled=true;try{await S.db.doc('leaves/'+S.uid).set({...mine,items:mine.items.map(i=>i.id===b.dataset.cancel?{...i,cancelled:true,cancelledAt:new Date().toISOString()}:i)});toast('Request cancelled.')}catch(err){toast('Could not cancel: '+(err?.message||err));b.disabled=false}});
+for(const id of ['fStatus','fType','fSearch'])$(id).addEventListener('input',renderWfm);
+let dlgKey=null;
+$('reqTable').addEventListener('click',e=>{const b=e.target.closest('[data-dec]');if(!b)return;dlgKey=b.dataset.dec;const i=items().find(x=>x.key===dlgKey);if(!i)return;
+  const bf=balanceFor(normId(i.empId),active(i)?null:'x'),r=bf?.rows.find(x=>x.t===i.type);
+  $('dlgTitle').textContent=i.name+' · '+i.type;$('dlgSub').textContent=`${i.empId} · ${i.op} · ${fmt(i.from)}${i.to!==i.from?' – '+fmt(i.to):''} · ${dd(num(i.days))} day(s) · ${r?dd(r.left)+' '+i.type+' left after this':'no balance on file'} · now ${status(i)}`;
+  $('dlgNote').value=S.dec[dlgKey]?.note||'';$('dlg').showModal()});
+$('dlg').addEventListener('close',async()=>{const v=$('dlg').returnValue,key=dlgKey;if(!key||v==='close'||!v)return;
+  try{if(v==='reset')await S.db.doc('decisions/'+key).delete();else await S.db.doc('decisions/'+key).set({key,status:v,note:$('dlgNote').value.trim().slice(0,300),by:S.uid,at:new Date().toISOString()});toast(v==='reset'?'Moved back to pending.':'Marked '+v.toLowerCase()+'. The agent sees it now.')}
+  catch(err){toast('Could not save: '+(err?.message||err))}});
+$('copyCsv').addEventListener('click',async()=>{const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
+  const txt=['Applied,EmpID,Name,Operation,Type,From,To,Days,Status,Reason,WFM note'].concat((S.rows||[]).map(i=>[fmtT(i.appliedAt),i.empId,i.name,i.op,i.type,i.from,i.to,i.days,status(i),i.reason,S.dec[i.key]?.note].map(q).join(','))).join('\n');
+  try{await navigator.clipboard.writeText(txt);$('copyMsg').textContent='Copied '+(S.rows||[]).length+' rows.'}catch{$('copyMsg').textContent='Copy was blocked by the browser.'}});
+$('csvFile').addEventListener('change',async()=>{const f=$('csvFile').files[0];if(!f)return;$('csv').value=await f.text();$('importMsg').textContent='Loaded '+f.name+'. Check it, then press Update balances.'});
+$('importBtn').addEventListener('click',importCsv);
+$('srcUrl').addEventListener('input',()=>$('srcUrl').dataset.dirty=1);
+$('saveSrc').addEventListener('click',saveSrc);
+$('adminForm').addEventListener('input',()=>{S.adminDirty=true});
+$('adminForm').addEventListener('submit',async e=>{e.preventDefault();
+  const p={open:$('sOpen').checked,winStart:$('sWinStart').value,winEnd:$('sWinEnd').value,leaveFrom:$('sLeaveFrom').value,leaveTo:$('sLeaveTo').value,minLead:Math.max(0,Math.floor(num($('sMinLead').value))),capacity:Math.max(1,Math.floor(num($('sCap').value))),types:list($('sTypes').value),ops:list($('sOps').value),allowNegative:$('sNeg').checked,message:$('sMsg').value.trim().slice(0,400)};
+  if(p.winStart&&p.winEnd&&p.winEnd<p.winStart){$('adminMsg').textContent='"Closes on" is before "Opens on".';return}
+  if(p.leaveFrom&&p.leaveTo&&p.leaveTo<p.leaveFrom){$('adminMsg').textContent='Leave "to" date is before "from" date.';return}
+  if(!p.types.length||!p.ops.length){$('adminMsg').textContent='Add at least one leave type and one operation.';return}
+  $('saveAdmin').disabled=true;try{await saveSettings(p);S.adminDirty=false;toast('Window saved. Everyone with the page open sees it now.')}catch(err){$('adminMsg').textContent='Could not save: '+(err?.message||err)}$('saveAdmin').disabled=false});
+
+$('empId').value=ls.get('ld-emp','');
+go(location.hash.slice(1)||'apply');
+
+/* ---------- live data ---------- */
+(async()=>{
+  const timer=setTimeout(()=>{if(!S.live){$('winText').textContent='Still connecting…';$('winSub').textContent='Leave data is taking long to load. Your form is kept; try again in a moment.'}},10000);
+  const db=await window.claude?.use?.('db'),user=await window.claude?.use?.('user');
+  if(!db){clearTimeout(timer);$('winText').textContent='Sign in to use Leave desk';$('winSub').textContent='Open this page signed in to Claude to see balances and apply.';preview();return}
+  S.db=db;
+  try{S.uid=user?await user.id():null}catch{}
+  if(!S.uid){clearTimeout(timer);$('winText').textContent='Could not identify you';$('winSub').textContent='Reload the page while signed in.';return}
+  try{S.admin=!!((await user.canEdit())||(await user.isOwner()))}catch{}
+  $('t-wfm').hidden=$('t-admin').hidden=!S.admin;
+  const fail=e=>{$('winSub').textContent='Could not load leave data: '+(e?.message||e)};
+  db.doc('settings/main').onSnapshot(s=>{S.set={...DEF,...(s.exists?s.data():{})};fillAdmin();render();if(S.admin&&location.hash.slice(1)!==view)go(location.hash.slice(1))},fail);
+  db.collection('balances').onSnapshot(q=>{const o={};for(const d of q.docs){const x=d.data();if(x&&x.empId)o[normId(x.empId)]=x}S.bal=o;render()},fail);
+  db.collection('decisions').onSnapshot(q=>{const o={};for(const d of q.docs){const x=d.data();if(x&&x.key)o[x.key]=x}
+    if(S.live)for(const k in o){const prev=S.dec[k];if(k.startsWith(S.uid+'_')&&(!prev||prev.at!==o[k].at)){const it=items().find(i=>i.key===k);if(it)toast('Update: your '+it.type+' leave on '+fmt(it.from)+' was '+o[k].status.toLowerCase()+'.')}}
+    S.dec=o;render()},fail);
+  db.collection('leaves').onSnapshot(q=>{const o={};for(const d of q.docs){const x=d.data();if(x&&x.uid)o[x.uid]=x}S.leaves=o;
+    const keys=items().map(i=>i.key);
+    if(!q.metadata?.fromCache){if(!S.live){S.live=true;clearTimeout(timer)}
+      if(S.known&&S.admin){for(const i of items())if(!S.known.has(i.key)&&i.uid!==S.uid)toast('New leave request: '+i.name+' ('+i.empId+'), '+i.type+', '+fmt(i.from)+(i.to!==i.from?' – '+fmt(i.to):''))}
+      S.known=new Set(keys)}
+    render()},fail);
+})();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#applyForm input:not([type=file]),#applyForm textarea,#applyForm select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
