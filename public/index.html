@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Leave desk</title>
-<meta name="claude:search" content="A team leave application app. Agents enter their employee ID to see leave balance, apply for future dates only, and follow the status of each request. WFM reviews and approves requests, sees daily leave load against capacity, and imports balance data; the admin opens and closes the application window. Similar to an HR leave or PTO request tracker.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<meta name="description" content="A team leave application app. Agents enter their employee ID to see leave balance, apply for future dates only, and follow the status of each request. WFM reviews and approves requests, sees daily leave load against capacity, and imports balance data; the admin opens and closes the application window. Similar to an HR leave or PTO request tracker.">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0d1916);--ink:light-dark(#13211d,#e6eee9);--mute:light-dark(#566863,#9db1aa);--line:light-dark(#dce5e1,#233630);--card:light-dark(#f5f8f6,#13241f);--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--acc:light-dark(#00463c,#c4ea92);--accInk:light-dark(#fff,#0d1916);--ok:light-dark(#11704f,#8fdcae);--bad:light-dark(#c2361f,#ff8b78);--warn:light-dark(#8a5a00,#f5c46a)}
@@ -109,6 +108,7 @@ a{color:var(--acc)}
       <button role="tab" id="t-my" data-v="my" aria-selected="false">My leave<span class="badge" id="myBadge" hidden></span></button>
       <button role="tab" id="t-wfm" data-v="wfm" aria-selected="false" hidden>WFM<span class="badge" id="wfmBadge" hidden></span></button>
       <button role="tab" id="t-admin" data-v="admin" aria-selected="false" hidden>Admin</button>
+      <button type="button" id="t-login" style="margin-left:auto">Staff login</button>
     </nav>
   </div>
 </div>
@@ -223,7 +223,7 @@ a{color:var(--acc)}
       </form>
       <div class="card">
         <h3>How access works</h3>
-        <p class="muted" style="margin-top:8px">Share this page with agents so they can apply (they need permission to interact). Give WFM and admins edit access: they see the WFM and Admin tabs, approve or reject, and update balances. Everyone with the page open sees updates live.</p>
+        <p class="muted" style="margin-top:8px">Agents just open the team link in a browser: no account or login. WFM and admins press Staff login and enter the staff PIN shown when the server first started; they then see the WFM and Admin tabs. Everyone with the page open sees updates live. Keep the server computer on while the team needs the app.</p>
         <h3 style="margin-top:20px">Today</h3>
         <p class="muted" id="adminToday" style="margin-top:8px"></p>
       </div>
@@ -242,6 +242,15 @@ a{color:var(--acc)}
       <button class="ghost" value="reset" type="submit">Back to pending</button>
       <button class="ghost" value="close" type="submit">Close</button>
     </div>
+  </form>
+</dialog>
+<dialog id="pinDlg">
+  <form id="pinForm" novalidate>
+    <h3>Staff login</h3>
+    <p class="muted" style="margin-top:6px">For WFM and admins. Enter the staff PIN.</p>
+    <label>PIN<input id="pin" type="password" inputmode="numeric" autocomplete="current-password"></label>
+    <p class="muted" id="pinMsg" style="margin-top:8px;color:var(--bad)"></p>
+    <div class="actions"><button class="btn" type="submit" value="login">Log in</button><button class="ghost" type="submit" value="close">Cancel</button></div>
   </form>
 </dialog>
 <div id="toasts" aria-live="polite"></div>
@@ -263,18 +272,20 @@ const fmtT=iso=>iso?new Date(iso).toLocaleString(undefined,{day:'numeric',month:
 const normId=s=>String(s||'').trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'').slice(0,40);
 const num=v=>{const n=Number(v);return isFinite(n)?n:0};
 const dd=n=>(Math.round(n*2)/2).toString();
-const arr=v=>Array.isArray(v)?v.map(String):list(v);
 const list=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,30);
+const arr=v=>Array.isArray(v)?v.map(String):list(v);
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 
-const DEF={open:true,winStart:'',winEnd:'',leaveFrom:'',leaveTo:'',minLead:1,capacity:3,types:['Annual','Sick','Casual','Comp off'],ops:['Inbound voice','Outbound','Chat','Email','Back office'],allowNegative:false,message:'',sourceUrl:'',updatedAt:''};
-const S={set:{...DEF},bal:{},leaves:{},dec:{},uid:null,admin:false,live:false,db:null,known:null,decSeen:ls.get('ld-dec',{}),adminDirty:false};
+const DEF={open:true,winStart:'',winEnd:'',leaveFrom:'',leaveTo:'',minLead:1,capacity:3,types:[],ops:[],allowNegative:false,message:'',sourceUrl:'',updatedAt:''};
+const S={set:{...DEF},bal:{},items:[],live:false,staff:false,token:ls.get('ld-token',''),seen:ls.get('ld-seen',{}),prev:null,adminDirty:false,rows:[]};
 
-function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;$('toasts').append(d);setTimeout(()=>d.remove(),6000)}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;$('toasts').append(d);setTimeout(()=>d.remove(),7000)}
+async function api(p,body){const r=await fetch(p,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-token':S.token||''},body:body?JSON.stringify(body):undefined});
+  let j={};try{j=await r.json()}catch{}if(!r.ok){if(r.status===401&&S.staff){S.staff=false;S.token='';ls.set('ld-token','');showStaff()}throw new Error(j.error||('Error '+r.status))}return j}
 
 /* ---------- derived data ---------- */
-function items(){const out=[];for(const d of Object.values(S.leaves))for(const it of (Array.isArray(d.items)?d.items:[]))out.push({...it,uid:d.uid,key:d.uid+'_'+it.id});return out}
-function status(it){if(it.cancelled)return 'Cancelled';const s=S.dec[it.uid+'_'+it.id]?.status;return s==='Approved'||s==='Rejected'?s:'Pending'}
+const items=()=>S.items;
+function status(it){if(it.cancelledAt)return 'Cancelled';return it.status==='Approved'||it.status==='Rejected'?it.status:'Pending'}
 const active=it=>{const s=status(it);return s==='Pending'||s==='Approved'};
 function win(){const s=S.set,t=today();
   if(!s.open)return{ok:false,text:'Leave window is closed',sub:s.message||'Your admin will open the next window soon.'};
@@ -286,8 +297,8 @@ function win(){const s=S.set,t=today();
   return{ok:true,text:'Window open'+(isDate(s.winEnd)?' until '+fmt(s.winEnd):''),sub:sub+(s.message||'')};
 }
 function minFrom(){const s=S.set;let m=addDays(today(),Math.max(0,Math.floor(num(s.minLead))));if(isDate(s.leaveFrom)&&s.leaveFrom>m)m=s.leaveFrom;return m}
-function balanceFor(emp,excludeKey){const b=S.bal[emp];if(!b||!b.bal)return null;
-  const its=items().filter(i=>normId(i.empId)===emp&&active(i)&&i.key!==excludeKey&&(!b.asOf||String(i.appliedAt)>=b.asOf));
+function balanceFor(emp){const b=S.bal[emp];if(!b||!b.bal)return null;
+  const its=items().filter(i=>i.empId===emp&&active(i)&&(!b.asOf||String(i.appliedAt)>=b.asOf));
   const rows=Object.keys(b.bal).map(t=>{const booked=its.filter(i=>i.type===t).reduce((a,i)=>a+num(i.days),0);return{t,bal:num(b.bal[t]),booked,left:num(b.bal[t])-booked}});
   return{b,rows};
 }
@@ -297,16 +308,16 @@ function barsHtml(n){const m=loadMap(),cap=Math.max(1,num(S.set.capacity)||1);le
   return h}
 
 /* ---------- apply form ---------- */
-function setOpts(sel,arr,keepFirst){const key=arr.join('|');if(sel.dataset.k===key)return;const v=sel.value;sel.dataset.k=key;
-  sel.innerHTML=(keepFirst||'')+arr.map(x=>`<option>${esc(x)}</option>`).join('');if(v&&[...sel.options].some(o=>o.value===v))sel.value=v}
+function setOpts(sel,a,first){const key=a.join('|');if(sel.dataset.k===key)return;const v=sel.value;sel.dataset.k=key;
+  sel.innerHTML=(first||'')+a.map(x=>`<option>${esc(x)}</option>`).join('');if(v&&[...sel.options].some(o=>o.value===v))sel.value=v}
+let touched=false;
 function preview(){
   const emp=normId($('empId').value),type=$('type').value,from=$('from').value,to=$('to').value;
   const half=$('half').checked&&from&&from===to;
   let days=0;if(isDate(from)&&isDate(to)&&to>=from)days=half?.5:diffDays(from,to)+1;
-  const E=[],W=[],w=win(),mf=minFrom(),R=[];
-  if(!S.db)E.push('Open this page signed in to Claude to apply.');
-  else if(!S.live)W.push('Loading leave data…');
-  if(!w.ok)E.push(w.text+'. Applications are not being accepted right now.');
+  const E=[],R=[],W=[],w=win(),mf=minFrom();
+  if(!S.live)W.push('Connecting to the leave server…');
+  if(S.live&&!w.ok)E.push(w.text+'. Applications are not being accepted right now.');
   if(!emp)R.push('Enter your Emp ID.');
   if(!$('name').value.trim())R.push('Enter your name.');
   if(!$('op').value)R.push('Choose your operation.');
@@ -316,15 +327,16 @@ function preview(){
   if(isDate(from)&&isDate(to)&&to<from)E.push('"To" date is before "From" date.');
   if(isDate(to)&&isDate(S.set.leaveTo)&&to>S.set.leaveTo)E.push('Latest leave date in this window is '+fmt(S.set.leaveTo)+'.');
   if(days>60)E.push('One application can cover up to 60 days.');
-  if(emp&&days){const ov=items().find(i=>normId(i.empId)===emp&&active(i)&&i.from<=to&&i.to>=from);if(ov)E.push('You already have '+status(ov).toLowerCase()+' leave on '+fmt(ov.from)+(ov.to!==ov.from?' – '+fmt(ov.to):'')+'.')}
+  if(emp&&days){const ov=items().find(i=>i.empId===emp&&active(i)&&i.from<=to&&i.to>=from);if(ov)E.push('You already have '+status(ov).toLowerCase()+' leave on '+fmt(ov.from)+(ov.to!==ov.from?' – '+fmt(ov.to):'')+'.')}
   const bf=emp?balanceFor(emp):null;let row=null;
   if(emp&&S.live&&!bf)W.push('No WFM balance found for '+emp+'. WFM will check your balance manually.');
   if(bf&&type){row=bf.rows.find(r=>r.t===type);if(!row)W.push('No '+type+' balance on file for you.');
     else if(days&&row.left-days<0&&!S.set.allowNegative)E.push('Not enough '+type+' balance: '+dd(row.left)+' left, this needs '+dd(days)+'.')}
   if(days&&isDate(from)&&isDate(to)&&to>=from){const m=loadMap(),cap=Math.max(1,num(S.set.capacity));let d=from,full=[],g=0;while(d<=to&&g++<61){if((m[d]||0)>=cap)full.push(fmtS(d));d=addDays(d,1)}
     if(full.length)W.push('Daily limit already reached on '+full.slice(0,4).join(', ')+(full.length>4?' and more':'')+'. WFM may not approve these dates.')}
-  if(days&&!E.length)W.push('You are applying for '+dd(days)+' day'+(days===1?'':'s')+' of '+type+'.');
-  const show=E.concat(touched?R:[]);$('formMsgs').innerHTML=show.map(x=>`<div class="e">${esc(x)}</div>`).join('')+W.map(x=>`<div class="${x.startsWith('You are')?'i':'w'}">${esc(x)}</div>`).join('');
+  if(days&&!E.length&&!R.length)W.push('You are applying for '+dd(days)+' day'+(days===1?'':'s')+' of '+type+'.');
+  const show=E.concat(touched?R:[]);
+  $('formMsgs').innerHTML=show.map(x=>`<div class="e">${esc(x)}</div>`).join('')+W.map(x=>`<div class="${x.startsWith('You are')?'i':'w'}">${esc(x)}</div>`).join('');
   $('submitBtn').disabled=!!E.length||!!R.length||!S.live;
   renderBal(emp,bf,type,days,row);
   return{emp,type,from,to,days,half,errors:E.concat(R)};
@@ -339,48 +351,48 @@ function renderBal(emp,bf,type,days,row){
   if(!$('name').value.trim()&&b.name&&document.activeElement!==$('name'))$('name').value=b.name;
 }
 function renderApply(){
-  const s=S.set;setOpts($('op'),arr(s.ops),'<option value="">Choose…</option>');
-  setOpts($('type'),arr(s.types),'<option value="">Choose…</option>');
+  const s=S.set;setOpts($('op'),arr(s.ops),'<option value="">Choose…</option>');setOpts($('type'),arr(s.types),'<option value="">Choose…</option>');
   const mf=minFrom();$('from').min=mf;$('to').min=$('from').value&&$('from').value>mf?$('from').value:mf;
   $('from').max=$('to').max=isDate(s.leaveTo)?s.leaveTo:'';
-  const u=String(s.sourceUrl||'');$('srcLink').innerHTML=u.startsWith('https://')?`WFM data source: <a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https:\/\//,'').slice(0,60))}</a>`:'';
+  const u=String(s.sourceUrl||'');$('srcLink').innerHTML=/^https?:\/\//.test(u)?`WFM data source: <a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\//,'').slice(0,60))}</a>`:'';
   $('applyBars').innerHTML=barsHtml(14);
   preview();
 }
 
 /* ---------- my leave ---------- */
-function myItems(){return items().filter(i=>i.uid===S.uid).sort((a,b)=>String(b.appliedAt).localeCompare(String(a.appliedAt)))}
+const myEmp=()=>normId($('empId').value);
+function myItems(){const e=myEmp();return e?items().filter(i=>i.empId===e).sort((a,b)=>String(b.appliedAt).localeCompare(String(a.appliedAt))):[]}
 function renderMy(){
   const its=myItems();let unseen=0;
-  $('myList').innerHTML=its.length?its.map(i=>{const st=status(i),d=S.dec[i.key];if(d&&S.decSeen[i.key]!==st+d.at)unseen++;
+  $('myList').innerHTML=!myEmp()?'<p class="muted">Enter your Emp ID on the Apply tab to see your applications.</p>':its.length?its.map(i=>{const st=status(i);if(i.decidedAt&&S.seen[i.id]!==st+i.decidedAt)unseen++;
     return `<div class="app"><div class="top"><b>${esc(i.type)} · ${esc(fmt(i.from))}${i.to!==i.from?' – '+esc(fmt(i.to)):''}</b><span class="chip ${st}">${st}</span></div>
     <div class="muted">${esc(dd(num(i.days)))} day${num(i.days)===1?'':'s'}${i.half?' (half day)':''} · ${esc(i.op)} · Emp ID ${esc(i.empId)} · applied ${esc(fmtT(i.appliedAt))}</div>
     ${i.reason?`<div>${esc(i.reason)}</div>`:''}
-    ${d?`<div class="note"><b>WFM ${esc(st.toLowerCase())}</b> ${esc(fmtT(d.at))}${d.note?' — '+esc(d.note):''}</div>`:''}
+    ${i.decidedAt&&!i.cancelledAt?`<div class="note"><b>WFM ${esc(st.toLowerCase())}</b> ${esc(fmtT(i.decidedAt))}${i.note?' — '+esc(i.note):''}</div>`:''}
     ${st==='Pending'?`<div><button class="ghost" data-cancel="${esc(i.id)}" type="button">Cancel request</button></div>`:''}</div>`}).join('')
-    :'<p class="muted">You have not applied for leave from this account yet.</p>';
+    :'<p class="muted">No applications yet for Emp ID '+esc(myEmp())+'.</p>';
   $('myBadge').hidden=!unseen;$('myBadge').textContent=unseen;
-  if(view==='my'&&unseen){for(const i of its){const d=S.dec[i.key];if(d)S.decSeen[i.key]=status(i)+d.at}ls.set('ld-dec',S.decSeen)}
+  if(view==='my'&&unseen){for(const i of its)if(i.decidedAt)S.seen[i.id]=status(i)+i.decidedAt;ls.set('ld-seen',S.seen);$('myBadge').hidden=true}
 }
 
 /* ---------- WFM ---------- */
 function renderWfm(){
-  if(!S.admin)return;
+  if(!S.staff)return;
   const all=items(),t=today(),m=loadMap();
   const pending=all.filter(i=>status(i)==='Pending');
   $('wfmBadge').hidden=!pending.length;$('wfmBadge').textContent=pending.length;
-  const kp=[['Pending decision',pending.length,pending.length?'hot':''],['On leave today',all.filter(i=>status(i)==='Approved'&&i.from<=t&&i.to>=t).length],['Approved, coming',all.filter(i=>status(i)==='Approved'&&i.from>t).length],['Applied today',all.filter(i=>String(i.appliedAt).slice(0,10)===t||ymd(new Date(i.appliedAt))===t).length],['Employees on file',Object.keys(S.bal).length]];
+  const kp=[['Pending decision',pending.length,pending.length?'hot':''],['On leave today',all.filter(i=>status(i)==='Approved'&&i.from<=t&&i.to>=t).length],['Approved, coming',all.filter(i=>status(i)==='Approved'&&i.from>t).length],['Applied today',all.filter(i=>i.appliedAt&&ymd(new Date(i.appliedAt))===t).length],['Employees on file',Object.keys(S.bal).length]];
   $('kpis').innerHTML=kp.map(k=>`<div class="${k[2]||''}"><b>${k[1]}</b><span>${k[0]}</span></div>`).join('');
   $('wfmBars').innerHTML=barsHtml(21);
-  setOpts($('fType'),[...new Set(all.map(i=>i.type).concat(arr(S.set.types)))],'<option value="">All types</option>');
+  setOpts($('fType'),[...new Set(arr(S.set.types).concat(all.map(i=>i.type)))],'<option value="">All types</option>');
   const fs=$('fStatus').value,ft=$('fType').value,q=$('fSearch').value.trim().toLowerCase();
   const rows=all.filter(i=>(!fs||status(i)===fs)&&(!ft||i.type===ft)&&(!q||[i.empId,i.name,i.op,i.reason].join(' ').toLowerCase().includes(q)))
     .sort((a,b)=>fs==='Pending'?String(a.appliedAt).localeCompare(String(b.appliedAt)):String(b.appliedAt).localeCompare(String(a.appliedAt)));
   S.rows=rows;
   $('reqTable').innerHTML=`<thead><tr><th>Applied</th><th>Emp ID</th><th>Name</th><th>Operation</th><th>Type</th><th>Dates</th><th class="n">Days</th><th class="n">Left after</th><th>Status</th><th></th></tr></thead><tbody>${rows.length?rows.map(i=>{
-    const st=status(i),bf=balanceFor(normId(i.empId),active(i)?null:'x'),r=bf?.rows.find(x=>x.t===i.type),cap=num(S.set.capacity)||1;
+    const st=status(i),r=balanceFor(i.empId)?.rows.find(x=>x.t===i.type),cap=num(S.set.capacity)||1;
     let over=false,d=i.from,g=0;while(isDate(d)&&d<=i.to&&g++<61){if((m[d]||0)>cap){over=true;break}d=addDays(d,1)}
-    return `<tr><td>${esc(fmtT(i.appliedAt))}</td><td>${esc(i.empId)}</td><td>${esc(i.name)}</td><td>${esc(i.op)}</td><td>${esc(i.type)}</td><td>${esc(fmtS(i.from))}${i.to!==i.from?' – '+esc(fmtS(i.to)):''}${over?' <span class="chip Rejected">over limit</span>':''}${i.reason?`<div class="muted">${esc(i.reason)}</div>`:''}</td><td class="n">${esc(dd(num(i.days)))}</td><td class="n">${r?dd(r.left):'–'}</td><td><span class="chip ${st}">${st}</span></td><td>${st==='Cancelled'?'':`<button class="ghost" data-dec="${esc(i.key)}" type="button">Review</button>`}</td></tr>`}).join(''):'<tr><td colspan="10" class="muted">No requests match.</td></tr>'}</tbody>`;
+    return `<tr><td>${esc(fmtT(i.appliedAt))}</td><td>${esc(i.empId)}</td><td>${esc(i.name)}</td><td>${esc(i.op)}</td><td>${esc(i.type)}</td><td>${esc(fmtS(i.from))}${i.to!==i.from?' – '+esc(fmtS(i.to)):''}${over?' <span class="chip Rejected">over limit</span>':''}${i.reason?`<div class="muted">${esc(i.reason)}</div>`:''}</td><td class="n">${esc(dd(num(i.days)))}</td><td class="n">${r?dd(r.left):'–'}</td><td><span class="chip ${st}">${st}</span></td><td>${st==='Cancelled'?'':`<button class="ghost" data-dec="${esc(i.id)}" type="button">Review</button>`}</td></tr>`}).join(''):'<tr><td colspan="10" class="muted">No requests match.</td></tr>'}</tbody>`;
   const bl=Object.values(S.bal).sort((a,b)=>String(a.empId).localeCompare(String(b.empId)));
   const types=[...new Set(bl.flatMap(b=>Object.keys(b.bal||{})))];
   $('balSummary').textContent='Employees on file ('+bl.length+')';
@@ -392,26 +404,23 @@ function parseCsv(text){const rows=[];let r=[],f='',q=false;for(let i=0;i<text.l
   else if(c==='"')q=true;else if(c===','||c==='\t'){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}
   if(f||r.length){r.push(f);rows.push(r)}return rows.map(x=>x.map(y=>y.trim())).filter(x=>x.some(Boolean))}
 async function importCsv(){
-  const rows=parseCsv($('csv').value);if(rows.length<2){$('importMsg').textContent='Paste a header row and at least one employee.';return}
+  const rows=parseCsv($('csv').value.replace(/^\uFEFF/,''));if(rows.length<2){$('importMsg').textContent='Paste a header row and at least one employee.';return}
   const h=rows[0],lc=h.map(x=>x.toLowerCase());
   const idc=lc.findIndex(x=>/emp|^id$|code/.test(x)),nc=lc.findIndex(x=>/name/.test(x)),tc=lc.findIndex(x=>/team|operation|lob|process/.test(x));
   if(idc<0){$('importMsg').textContent='Could not find an Emp ID column in the header.';return}
   const typeCols=h.map((x,i)=>i).filter(i=>i!==idc&&i!==nc&&i!==tc);
-  const asOf=new Date().toISOString(),recs={};
+  const records=[];
   for(const r of rows.slice(1)){const id=normId(r[idc]);if(!id)continue;const bal={};for(const i of typeCols){if(r[i]!==undefined&&r[i]!==''&&isFinite(Number(r[i])))bal[h[i]]=Number(r[i])}
-    recs[id]={empId:id,name:nc>=0?String(r[nc]||'').slice(0,80):'',team:tc>=0?String(r[tc]||'').slice(0,60):'',bal,asOf}}
-  const ids=Object.keys(recs);if(!ids.length){$('importMsg').textContent='No employee rows found.';return}
-  $('importBtn').disabled=true;let n=0;
-  try{for(const id of ids){await S.db.doc('balances/'+id).set(recs[id]);n++;$('importMsg').textContent='Saved '+n+' of '+ids.length+'…'}
-    let rm=0;if($('replaceAll').checked){for(const id of Object.keys(S.bal))if(!recs[id]){await S.db.doc('balances/'+id).delete();rm++}}
-    $('importMsg').textContent='Updated '+n+' employee'+(n>1?'s':'')+(rm?', removed '+rm:'')+'. Agents see the new numbers now.';$('csv').value='';
-    if($('srcUrl').dataset.dirty)await saveSrc();
-  }catch(e){$('importMsg').textContent='Stopped after '+n+': '+(e?.message||e)}
+    records.push({empId:id,name:nc>=0?r[nc]||'':'',team:tc>=0?r[tc]||'':'',bal})}
+  if(!records.length){$('importMsg').textContent='No employee rows found.';return}
+  $('importBtn').disabled=true;
+  try{const j=await api('/api/balances',{records,replaceAll:$('replaceAll').checked});
+    $('importMsg').textContent='Updated '+j.saved+' employee'+(j.saved>1?'s':'')+(j.removed?', removed '+j.removed:'')+'. Agents see the new numbers now.';$('csv').value='';
+    if($('srcUrl').dataset.dirty)await saveSrc();}
+  catch(e){$('importMsg').textContent='Could not update: '+e.message}
   $('importBtn').disabled=false;
 }
-async function saveSettings(patch){await S.db.doc('settings/main').set({...DEF,...S.set,...patch,updatedAt:new Date().toISOString()})}
-async function saveSrc(){const u=$('srcUrl').value.trim();if(u&&!u.startsWith('https://')){$('importMsg').textContent='Link must start with https://';return}
-  try{await saveSettings({sourceUrl:u});delete $('srcUrl').dataset.dirty;$('importMsg').textContent='Link saved.'}catch(e){$('importMsg').textContent='Could not save: '+(e?.message||e)}}
+async function saveSrc(){try{await api('/api/settings',{sourceUrl:$('srcUrl').value.trim()});delete $('srcUrl').dataset.dirty;$('importMsg').textContent='Link saved.'}catch(e){$('importMsg').textContent='Could not save: '+e.message}}
 
 /* ---------- admin ---------- */
 function fillAdmin(){if(S.adminDirty)return;const s=S.set;
@@ -420,81 +429,81 @@ function fillAdmin(){if(S.adminDirty)return;const s=S.set;
   $('sNeg').checked=!!s.allowNegative;$('sMsg').value=s.message||'';
   $('adminMsg').textContent=s.updatedAt?'Last saved '+fmtT(s.updatedAt):'Not saved yet: defaults in use.'}
 
-/* ---------- header + routing ---------- */
-let view='apply',touched=false;
-function renderHead(){const w=win();$('winText').textContent=w.text;$('winSub').textContent=w.sub;$('winBox').className=w.ok?'':'closed';
+/* ---------- header, staff, routing ---------- */
+let view='apply';const startHash=location.hash.slice(1);
+function renderHead(){if(!S.live)return;const w=win();$('winText').textContent=w.text;$('winSub').textContent=w.sub;$('winBox').className=w.ok?'':'closed';
   const t=today(),m=loadMap();$('adminToday').textContent=fmt(t)+': '+(m[t]||0)+' on leave, '+items().filter(i=>status(i)==='Pending').length+' requests waiting for WFM.'}
-function go(v){if((v==='wfm'||v==='admin')&&!S.admin)v='apply';if(!['apply','my','wfm','admin'].includes(v))v='apply';view=v;
+function showStaff(){$('t-wfm').hidden=$('t-admin').hidden=!S.staff;$('t-login').textContent=S.staff?'Log out':'Staff login';if(!S.staff&&(view==='wfm'||view==='admin'))go('apply')}
+function go(v){if((v==='wfm'||v==='admin')&&!S.staff)v='apply';if(!['apply','my','wfm','admin'].includes(v))v='apply';view=v;
   for(const x of ['apply','my','wfm','admin']){$('v-'+x).hidden=x!==v;$('t-'+x).setAttribute('aria-selected',x===v)}
   if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);render()}
 function render(){renderHead();renderApply();renderMy();renderWfm()}
 
+/* ---------- live data ---------- */
+let loading=null,again=false;
+async function load(){if(loading){again=true;return loading}
+  loading=(async()=>{try{const j=await api('/api/state');
+    const prev=S.prev,mine=myEmp();
+    if(prev){for(const i of j.items){const p=prev[i.id];
+      if(!p&&S.staff)toast('New leave request: '+i.name+' ('+i.empId+'), '+i.type+', '+fmt(i.from)+(i.to!==i.from?' – '+fmt(i.to):''));
+      if(p&&mine&&i.empId===mine&&i.decidedAt&&p!==status(i)+i.decidedAt)toast('Update: your '+i.type+' leave on '+fmt(i.from)+' was '+status(i).toLowerCase()+'.')}}
+    S.prev=Object.fromEntries(j.items.map(i=>[i.id,status(i)+(i.decidedAt||'')]));
+    S.set={...DEF,...j.settings};S.bal=j.balances||{};S.items=j.items||[];S.live=true;
+    if(S.staff!==!!j.staff){S.staff=!!j.staff;if(!S.staff){S.token='';ls.set('ld-token','')}showStaff();if(S.staff&&/^(wfm|admin)$/.test(startHash))go(startHash)}
+    fillAdmin();render()}
+  catch(e){$('winText').textContent='Cannot reach the leave server';$('winSub').textContent='Check that the Leave desk server is running and you are on the office network. Your form is kept.';$('winBox').className='closed'}
+  finally{loading=null;if(again){again=false;load()}}})();return loading}
+function connect(){try{const es=new EventSource('/api/events');es.onmessage=()=>load();es.onerror=()=>{if(S.live)$('winSub').textContent='Reconnecting to the leave server…'}}catch{}}
+setInterval(load,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+
 /* ---------- events ---------- */
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)go(b.dataset.v)});
 addEventListener('hashchange',()=>go(location.hash.slice(1)));
-$('applyForm').addEventListener('input',e=>{touched=true;if(e.target.id==='empId')ls.set('ld-emp',$('empId').value);if(e.target.id==='from'&&isDate($('from').value)&&(!$('to').value||$('to').value<$('from').value))$('to').value=$('from').value;renderApply()});
+$('applyForm').addEventListener('input',e=>{touched=true;if(e.target.id==='empId')ls.set('ld-emp',$('empId').value);if(e.target.id==='from'&&isDate($('from').value)&&(!$('to').value||$('to').value<$('from').value))$('to').value=$('from').value;renderApply();renderMy()});
 $('applyForm').addEventListener('change',()=>renderApply());
 $('applyForm').addEventListener('submit',async e=>{e.preventDefault();const p=preview();if(p.errors.length||!S.live)return;
-  const mine=S.leaves[S.uid],it={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),empId:p.emp,name:$('name').value.trim().slice(0,80),op:$('op').value,type:p.type,from:p.from,to:p.to,days:p.days,half:!!p.half,reason:$('reason').value.trim().slice(0,500),appliedAt:new Date().toISOString(),cancelled:false};
   $('submitBtn').disabled=true;
-  try{await S.db.doc('leaves/'+S.uid).set({uid:S.uid,empId:p.emp,items:[...((mine&&Array.isArray(mine.items))?mine.items:[]),it]});
-    toast('Leave applied: '+it.type+', '+fmt(it.from)+(it.to!==it.from?' – '+fmt(it.to):'')+'. WFM has been notified.');
-    $('applyStamp').textContent='Last applied '+fmtT(it.appliedAt);$('from').value='';$('to').value='';$('reason').value='';$('half').checked=false;touched=false;go('my')}
-  catch(err){toast('Could not apply: '+(err?.message||err));preview()}});
-$('myList').addEventListener('click',async e=>{const b=e.target.closest('[data-cancel]');if(!b)return;const mine=S.leaves[S.uid];if(!mine)return;
-  b.disabled=true;try{await S.db.doc('leaves/'+S.uid).set({...mine,items:mine.items.map(i=>i.id===b.dataset.cancel?{...i,cancelled:true,cancelledAt:new Date().toISOString()}:i)});toast('Request cancelled.')}catch(err){toast('Could not cancel: '+(err?.message||err));b.disabled=false}});
+  try{const j=await api('/api/apply',{empId:p.emp,name:$('name').value.trim(),op:$('op').value,type:p.type,from:p.from,to:p.to,half:!!p.half,reason:$('reason').value.trim()});
+    toast('Leave applied: '+j.item.type+', '+fmt(j.item.from)+(j.item.to!==j.item.from?' – '+fmt(j.item.to):'')+'. WFM has been notified.');
+    $('applyStamp').textContent='Last applied '+fmtT(j.item.appliedAt);$('from').value='';$('to').value='';$('reason').value='';$('half').checked=false;touched=false;await load();go('my')}
+  catch(err){toast('Could not apply: '+err.message);preview()}});
+$('myList').addEventListener('click',async e=>{const b=e.target.closest('[data-cancel]');if(!b)return;b.disabled=true;
+  try{await api('/api/cancel',{id:b.dataset.cancel,empId:myEmp()});toast('Request cancelled.');load()}catch(err){toast('Could not cancel: '+err.message);b.disabled=false}});
 for(const id of ['fStatus','fType','fSearch'])$(id).addEventListener('input',renderWfm);
-let dlgKey=null;
-$('reqTable').addEventListener('click',e=>{const b=e.target.closest('[data-dec]');if(!b)return;dlgKey=b.dataset.dec;const i=items().find(x=>x.key===dlgKey);if(!i)return;
-  const bf=balanceFor(normId(i.empId),active(i)?null:'x'),r=bf?.rows.find(x=>x.t===i.type);
+let dlgId=null;
+$('reqTable').addEventListener('click',e=>{const b=e.target.closest('[data-dec]');if(!b)return;dlgId=b.dataset.dec;const i=items().find(x=>x.id===dlgId);if(!i)return;
+  const r=balanceFor(i.empId)?.rows.find(x=>x.t===i.type);
   $('dlgTitle').textContent=i.name+' · '+i.type;$('dlgSub').textContent=`${i.empId} · ${i.op} · ${fmt(i.from)}${i.to!==i.from?' – '+fmt(i.to):''} · ${dd(num(i.days))} day(s) · ${r?dd(r.left)+' '+i.type+' left after this':'no balance on file'} · now ${status(i)}`;
-  $('dlgNote').value=S.dec[dlgKey]?.note||'';$('dlg').showModal()});
-$('dlg').addEventListener('close',async()=>{const v=$('dlg').returnValue,key=dlgKey;if(!key||v==='close'||!v)return;
-  try{if(v==='reset')await S.db.doc('decisions/'+key).delete();else await S.db.doc('decisions/'+key).set({key,status:v,note:$('dlgNote').value.trim().slice(0,300),by:S.uid,at:new Date().toISOString()});toast(v==='reset'?'Moved back to pending.':'Marked '+v.toLowerCase()+'. The agent sees it now.')}
-  catch(err){toast('Could not save: '+(err?.message||err))}});
+  $('dlgNote').value=i.note||'';$('dlg').showModal()});
+$('dlg').addEventListener('close',async()=>{const v=$('dlg').returnValue,id=dlgId;if(!id||v==='close'||!v)return;
+  try{await api('/api/decide',{id,status:v==='reset'?'Pending':v,note:$('dlgNote').value.trim()});toast(v==='reset'?'Moved back to pending.':'Marked '+v.toLowerCase()+'. The agent sees it now.');load()}
+  catch(err){toast('Could not save: '+err.message)}});
 $('copyCsv').addEventListener('click',async()=>{const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
-  const txt=['Applied,EmpID,Name,Operation,Type,From,To,Days,Status,Reason,WFM note'].concat((S.rows||[]).map(i=>[fmtT(i.appliedAt),i.empId,i.name,i.op,i.type,i.from,i.to,i.days,status(i),i.reason,S.dec[i.key]?.note].map(q).join(','))).join('\n');
-  try{await navigator.clipboard.writeText(txt);$('copyMsg').textContent='Copied '+(S.rows||[]).length+' rows.'}catch{$('copyMsg').textContent='Copy was blocked by the browser.'}});
+  const txt=['Applied,EmpID,Name,Operation,Type,From,To,Days,Status,Reason,WFM note'].concat((S.rows||[]).map(i=>[fmtT(i.appliedAt),i.empId,i.name,i.op,i.type,i.from,i.to,i.days,status(i),i.reason,i.note].map(q).join(','))).join('\n');
+  try{await navigator.clipboard.writeText(txt);$('copyMsg').textContent='Copied '+(S.rows||[]).length+' rows.'}
+  catch{const t=document.createElement('textarea');t.value=txt;document.body.append(t);t.select();const ok=document.execCommand('copy');t.remove();$('copyMsg').textContent=ok?'Copied '+(S.rows||[]).length+' rows.':'Copy was blocked by the browser.'}});
 $('csvFile').addEventListener('change',async()=>{const f=$('csvFile').files[0];if(!f)return;$('csv').value=await f.text();$('importMsg').textContent='Loaded '+f.name+'. Check it, then press Update balances.'});
 $('importBtn').addEventListener('click',importCsv);
 $('srcUrl').addEventListener('input',()=>$('srcUrl').dataset.dirty=1);
 $('saveSrc').addEventListener('click',saveSrc);
 $('adminForm').addEventListener('input',()=>{S.adminDirty=true});
 $('adminForm').addEventListener('submit',async e=>{e.preventDefault();
-  const p={open:$('sOpen').checked,winStart:$('sWinStart').value,winEnd:$('sWinEnd').value,leaveFrom:$('sLeaveFrom').value,leaveTo:$('sLeaveTo').value,minLead:Math.max(0,Math.floor(num($('sMinLead').value))),capacity:Math.max(1,Math.floor(num($('sCap').value))),types:list($('sTypes').value),ops:list($('sOps').value),allowNegative:$('sNeg').checked,message:$('sMsg').value.trim().slice(0,400)};
+  const p={open:$('sOpen').checked,winStart:$('sWinStart').value,winEnd:$('sWinEnd').value,leaveFrom:$('sLeaveFrom').value,leaveTo:$('sLeaveTo').value,minLead:$('sMinLead').value,capacity:$('sCap').value,types:list($('sTypes').value),ops:list($('sOps').value),allowNegative:$('sNeg').checked,message:$('sMsg').value.trim()};
   if(p.winStart&&p.winEnd&&p.winEnd<p.winStart){$('adminMsg').textContent='"Closes on" is before "Opens on".';return}
   if(p.leaveFrom&&p.leaveTo&&p.leaveTo<p.leaveFrom){$('adminMsg').textContent='Leave "to" date is before "from" date.';return}
-  if(!p.types.length||!p.ops.length){$('adminMsg').textContent='Add at least one leave type and one operation.';return}
-  $('saveAdmin').disabled=true;try{await saveSettings(p);S.adminDirty=false;toast('Window saved. Everyone with the page open sees it now.')}catch(err){$('adminMsg').textContent='Could not save: '+(err?.message||err)}$('saveAdmin').disabled=false});
+  $('saveAdmin').disabled=true;try{await api('/api/settings',p);S.adminDirty=false;toast('Window saved. Everyone with the page open sees it now.');await load()}catch(err){$('adminMsg').textContent='Could not save: '+err.message}$('saveAdmin').disabled=false});
+$('t-login').addEventListener('click',async()=>{
+  if(S.staff){try{await api('/api/logout',{})}catch{}S.staff=false;S.token='';ls.set('ld-token','');showStaff();load();return}
+  $('pin').value='';$('pinMsg').textContent='';$('pinDlg').showModal();$('pin').focus()});
+$('pinForm').addEventListener('submit',async e=>{e.preventDefault();if(e.submitter&&e.submitter.value==='close'){$('pinDlg').close();return}
+  try{const j=await api('/api/login',{pin:$('pin').value});S.token=j.token;ls.set('ld-token',j.token);S.staff=true;$('pinDlg').close();showStaff();await load();go('wfm')}
+  catch(err){$('pinMsg').textContent=err.message}});
 
 $('empId').value=ls.get('ld-emp','');
 go(location.hash.slice(1)||'apply');
-
-/* ---------- live data ---------- */
-(async()=>{
-  const timer=setTimeout(()=>{if(!S.live){$('winText').textContent='Still connecting…';$('winSub').textContent='Leave data is taking long to load. Your form is kept; try again in a moment.'}},10000);
-  const db=await window.claude?.use?.('db'),user=await window.claude?.use?.('user');
-  if(!db){clearTimeout(timer);$('winText').textContent='Sign in to use Leave desk';$('winSub').textContent='Open this page signed in to Claude to see balances and apply.';preview();return}
-  S.db=db;
-  try{S.uid=user?await user.id():null}catch{}
-  if(!S.uid){clearTimeout(timer);$('winText').textContent='Could not identify you';$('winSub').textContent='Reload the page while signed in.';return}
-  try{S.admin=!!((await user.canEdit())||(await user.isOwner()))}catch{}
-  $('t-wfm').hidden=$('t-admin').hidden=!S.admin;
-  const fail=e=>{$('winSub').textContent='Could not load leave data: '+(e?.message||e)};
-  db.doc('settings/main').onSnapshot(s=>{S.set={...DEF,...(s.exists?s.data():{})};fillAdmin();render();if(S.admin&&location.hash.slice(1)!==view)go(location.hash.slice(1))},fail);
-  db.collection('balances').onSnapshot(q=>{const o={};for(const d of q.docs){const x=d.data();if(x&&x.empId)o[normId(x.empId)]=x}S.bal=o;render()},fail);
-  db.collection('decisions').onSnapshot(q=>{const o={};for(const d of q.docs){const x=d.data();if(x&&x.key)o[x.key]=x}
-    if(S.live)for(const k in o){const prev=S.dec[k];if(k.startsWith(S.uid+'_')&&(!prev||prev.at!==o[k].at)){const it=items().find(i=>i.key===k);if(it)toast('Update: your '+it.type+' leave on '+fmt(it.from)+' was '+o[k].status.toLowerCase()+'.')}}
-    S.dec=o;render()},fail);
-  db.collection('leaves').onSnapshot(q=>{const o={};for(const d of q.docs){const x=d.data();if(x&&x.uid)o[x.uid]=x}S.leaves=o;
-    const keys=items().map(i=>i.key);
-    if(!q.metadata?.fromCache){if(!S.live){S.live=true;clearTimeout(timer)}
-      if(S.known&&S.admin){for(const i of items())if(!S.known.has(i.key)&&i.uid!==S.uid)toast('New leave request: '+i.name+' ('+i.empId+'), '+i.type+', '+fmt(i.from)+(i.to!==i.from?' – '+fmt(i.to):''))}
-      S.known=new Set(keys)}
-    render()},fail);
-})();
+load().then(connect);
 }
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#applyForm input:not([type=file]),#applyForm textarea,#applyForm select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>

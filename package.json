@@ -1,0 +1,12 @@
+{
+  "name": "agent-leave-application",
+  "version": "1.0.0",
+  "description": "Leave desk: agents apply for leave, WFM approves, admin sets the application window. Runs on one computer in the office network.",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "reset-pin": "node server.js --reset-pin"
+  },
+  "engines": { "node": ">=18" }
+}
